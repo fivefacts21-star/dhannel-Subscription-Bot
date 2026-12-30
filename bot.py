@@ -24,7 +24,6 @@ BOT_TOKEN = os.getenv('BOT_TOKEN')
 MONGO_URI = os.getenv('MONGO_URI')
 ADMIN_ID = int(os.getenv('ADMIN_ID'))
 USDT_TRC20_ADDRESS = os.getenv('USDT_TRC20_ADDRESS')
-CONTACT_USERNAME = os.getenv('CONTACT_USERNAME')
 
 bot = telebot.TeleBot(BOT_TOKEN)
 client = MongoClient(MONGO_URI)
@@ -61,7 +60,6 @@ def start_handler(message):
                     label = format_plan_label(p_time)
                     markup.add(InlineKeyboardButton(f"💳 {label} - ${p_price} USDT", callback_data=f"select_{ch_id}_{p_time}"))
                 
-                markup.add(InlineKeyboardButton("📞 Contact Admin", url=f"https://t.me/{CONTACT_USERNAME}"))
                 bot.send_message(message.chat.id, 
                     f"Welcome!\n\nYou are joining: *{ch_data['name']}*.\n\nPlease select a subscription plan (USDT TRC20) below:", 
                     reply_markup=markup, parse_mode="Markdown")
@@ -141,7 +139,6 @@ def user_pays(call):
     
     markup = InlineKeyboardMarkup()
     markup.add(InlineKeyboardButton("✅ I Have Paid", callback_data=f"paid_{ch_id}_{mins}"))
-    markup.add(InlineKeyboardButton("📞 Contact Admin", url=f"https://t.me/{CONTACT_USERNAME}"))
     
     bot.send_photo(call.message.chat.id, qr_url, 
                    caption=(
@@ -149,7 +146,8 @@ def user_pays(call):
                        f"Amount: *${price} USDT*\n"
                        f"Network: *TRON (TRC20)*\n"
                        f"Address: `{USDT_TRC20_ADDRESS}`\n\n"
-                       f"⚠️ Send exact amount on TRC20 only, then click *I Have Paid*."
+                       f"⚠️ Send exact amount on TRC20 only, then click *I Have Paid*.\n"
+                       f"Note: After successful payment, the bot will automatically invite you to the group."
                    ), 
                    reply_markup=markup, parse_mode="Markdown")
 
@@ -174,11 +172,9 @@ def admin_notify(call):
         f"Amount: *${price} USDT*"
     ), reply_markup=markup, parse_mode="Markdown")
     
-    u_markup = InlineKeyboardMarkup().add(InlineKeyboardButton("📞 Contact Admin", url=f"https://t.me/{CONTACT_USERNAME}"))
     bot.send_message(
         call.message.chat.id,
-        "✅ Your USDT payment request has been sent. Note: Please wait, your request will be approved within 24 hours.",
-        reply_markup=u_markup
+        "✅ Your USDT payment request has been sent. Note: Please wait, your request will be approved within 24 hours."
     )
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('rej_'))
@@ -186,7 +182,7 @@ def reject_payment(call):
     bot.answer_callback_query(call.id)
     u_id = int(call.data.split('_')[1])
     try:
-        bot.send_message(u_id, "❌ Your USDT (TRC20) payment could not be verified. Please contact Admin with your TxID.")
+        bot.send_message(u_id, "❌ Your USDT (TRC20) payment could not be verified.")
     except:
         pass
     bot.edit_message_text(f"❌ Rejected user {u_id}.", call.message.chat.id, call.message.message_id)
