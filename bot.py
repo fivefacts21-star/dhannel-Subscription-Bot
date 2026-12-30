@@ -32,6 +32,16 @@ db = client['sub_management']
 channels_col = db['channels']
 users_col = db['users']
 
+def format_plan_label(mins):
+    mins = int(mins)
+    if mins < 60:
+        return f"{mins} Min"
+    if mins < 1440:
+        hours = mins // 60
+        return f"{hours} {'Hour' if hours == 1 else 'Hours'}"
+    days = mins // 1440
+    return f"{days} {'Day' if days == 1 else 'Days'}"
+
 # --- ADMIN LOGIC ---
 
 @bot.message_handler(commands=['start'])
@@ -48,7 +58,7 @@ def start_handler(message):
                 markup = InlineKeyboardMarkup()
                 # Display Dynamic Plans in USD / USDT
                 for p_time, p_price in ch_data['plans'].items():
-                    label = f"{p_time} Min" if int(p_time) < 60 else f"{int(p_time)//1440} Days"
+                    label = format_plan_label(p_time)
                     markup.add(InlineKeyboardButton(f"💳 {label} - ${p_price} USDT", callback_data=f"select_{ch_id}_{p_time}"))
                 
                 markup.add(InlineKeyboardButton("📞 Contact Admin", url=f"https://t.me/{CONTACT_USERNAME}"))
@@ -124,6 +134,7 @@ def user_pays(call):
     _, ch_id, mins = call.data.split('_')
     ch_data = channels_col.find_one({"channel_id": int(ch_id)})
     price = ch_data['plans'][mins]
+    plan_label = format_plan_label(mins)
     
     # QR encodes the TRC20 address directly for wallet scanning
     qr_url = f"https://api.qrserver.com/v1/create-qr-code/?size=300x300&data={USDT_TRC20_ADDRESS}"
@@ -134,7 +145,7 @@ def user_pays(call):
     
     bot.send_photo(call.message.chat.id, qr_url, 
                    caption=(
-                       f"Plan: {mins} Minutes\n"
+                       f"Plan: {plan_label}\n"
                        f"Amount: *${price} USDT*\n"
                        f"Network: *TRON (TRC20)*\n"
                        f"Address: `{USDT_TRC20_ADDRESS}`\n\n"
@@ -149,6 +160,7 @@ def admin_notify(call):
     user = call.from_user
     ch_data = channels_col.find_one({"channel_id": int(ch_id)})
     price = ch_data['plans'][mins]
+    plan_label = format_plan_label(mins)
     
     markup = InlineKeyboardMarkup()
     markup.add(InlineKeyboardButton("✅ Approve", callback_data=f"app_{user.id}_{ch_id}_{mins}"))
@@ -158,7 +170,7 @@ def admin_notify(call):
         f"🔔 *USDT (TRC20) Verification Required!*\n\n"
         f"User: {user.first_name} (`{user.id}`)\n"
         f"Channel: {ch_data['name']}\n"
-        f"Plan: {mins} Mins\n"
+        f"Plan: {plan_label}\n"
         f"Amount: *${price} USDT*"
     ), reply_markup=markup, parse_mode="Markdown")
     
@@ -186,6 +198,7 @@ def approve_now(call):
     bot.answer_callback_query(call.id)
     _, u_id, ch_id, mins = call.data.split('_')
     u_id, ch_id, mins = int(u_id), int(ch_id), int(mins)
+    plan_label = format_plan_label(mins)
     
     try:
         expiry_datetime = datetime.now() + timedelta(minutes=mins)
@@ -195,8 +208,8 @@ def approve_now(call):
         
         users_col.update_one({"user_id": u_id, "channel_id": ch_id}, {"$set": {"expiry": expiry_ts}}, upsert=True)
         
-        bot.send_message(u_id, f"🥳 *Payment Approved!*\n\nSubscription: {mins} Minutes\n\nJoin Link: {link.invite_link}\n\n⚠️ Note: This link and your access will expire in {mins} minutes.", parse_mode="Markdown")
-        bot.edit_message_text(f"✅ Approved user {u_id} for {mins} mins.", call.message.chat.id, call.message.message_id)
+        bot.send_message(u_id, f"🥳 *Payment Approved!*\n\nSubscription: {plan_label}\n\nJoin Link: {link.invite_link}\n\n⚠️ Note: This link and your access will expire after {plan_label}.", parse_mode="Markdown")
+        bot.edit_message_text(f"✅ Approved user {u_id} for {plan_label}.", call.message.chat.id, call.message.message_id)
         
     except Exception as e:
         bot.send_message(ADMIN_ID, f"❌ Error: {e}")
