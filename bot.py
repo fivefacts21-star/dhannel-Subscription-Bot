@@ -163,7 +163,11 @@ def admin_notify(call):
     ), reply_markup=markup, parse_mode="Markdown")
     
     u_markup = InlineKeyboardMarkup().add(InlineKeyboardButton("📞 Contact Admin", url=f"https://t.me/{CONTACT_USERNAME}"))
-    bot.send_message(call.message.chat.id, "✅ Your USDT payment request has been sent. Please wait for Admin approval.", reply_markup=u_markup)
+    bot.send_message(
+        call.message.chat.id,
+        "✅ Your USDT payment request has been sent. Note: Please wait, your request will be approved within 24 hours.",
+        reply_markup=u_markup
+    )
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('rej_'))
 def reject_payment(call):
